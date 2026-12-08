@@ -35,9 +35,13 @@
   "optionalDependencies": {
     "uiohook-napi": "^1.5.4"
   },
+  "overrides": {
+    "minimatch@^10.2.5": "^11.0.12",
+    "minimatch@^9.0.3": "^11.0.12"
+  },
   "devDependencies": {
-    "electron": "^42.11.17",
-    "electron-builder": "^26.15.7",
+    "electron": "^43.9.2",
+    "electron-builder": "^26.18.0",
     "node-gyp": "^12.4.0",
     "resedit": "^1.7.2"
   }

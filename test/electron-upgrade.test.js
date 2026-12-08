@@ -7,10 +7,10 @@ const path = require('node:path');
 const packageJson = require('../package.json');
 const packageLock = require('../package-lock.json');
 
-test('keeps the Electron 42 toolchain requirements consistent', () => {
+test('keeps the Electron 43 toolchain requirements consistent', () => {
   assert.match(packageJson.engines.node, /^>=22\.23\.2$/);
   assert.match(packageJson.engines.npm, /^>=10$/);
-  assert.match(packageJson.devDependencies.electron, /^\^42\./);
+  assert.match(packageJson.devDependencies.electron, /^\^43\./);
   assert.match(packageJson.devDependencies['node-gyp'], /^\^12\.4\./);
   assert.equal(packageJson.devDependencies['@electron/rebuild'], undefined);
   assert.match(packageJson.scripts.postinstall, /electron-builder install-app-deps/);

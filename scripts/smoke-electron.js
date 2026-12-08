@@ -10,8 +10,8 @@ const timeout = setTimeout(() => {
 
 app.whenReady().then(() => {
   const electronMajor = Number(process.versions.electron.split('.')[0]);
-  if (electronMajor !== 42) {
-    throw new Error(`Expected Electron 42, found ${process.versions.electron}`);
+  if (electronMajor !== 43) {
+    throw new Error(`Expected Electron 43, found ${process.versions.electron}`);
   }
 
   const addon = require(path.join(
