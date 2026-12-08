@@ -1,9 +1,13 @@
 # Haven Desktop Changelog
 
-## Unreleased
+## v1.10.0
 
 ### Added
 - **Software drawing on Linux, to try against flicker on Wayland (Haven #5721, asked for by QUAKEMAN).** Settings > Debug has a new switch that draws the window without the graphics card, for people whose window flickers on native Wayland and who would rather not use X11 mode. Off by default, uses more processor, and takes a restart. Turn X11 mode off before trying it.
+
+### Security
+- **Moved to Electron 43.** Electron 42, which Haven Desktop was built on, stopped getting security fixes in October. This release is built on Electron 43.9.2 (Chromium 150), which is supported and has the browser engine fixes since then. Nothing about how the app looks or works is meant to change. Tested on Windows and on Linux under both X11 and Wayland.
+- Updated the build tools the installers are made with (electron-builder and the packages under it) to their patched releases.
 
 ## v1.9.1
 
