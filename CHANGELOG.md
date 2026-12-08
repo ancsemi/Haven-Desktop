@@ -1,5 +1,10 @@
 # Haven Desktop Changelog
 
+## Unreleased
+
+### Added
+- **Software drawing on Linux, to try against flicker on Wayland (Haven #5721, asked for by QUAKEMAN).** Settings > Debug has a new switch that draws the window without the graphics card, for people whose window flickers on native Wayland and who would rather not use X11 mode. Off by default, uses more processor, and takes a restart. Turn X11 mode off before trying it.
+
 ## v1.9.1
 
 ### Fixed

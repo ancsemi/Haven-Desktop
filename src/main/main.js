@@ -110,6 +110,7 @@ const store = new Store({
     unlimitFrameRate:  false, // disable Chromium's frame-rate cap (pairs with disableGpuVsync)
     linuxVaapiBypass:  false, // skip Chromium's VA-API driver blocklist on Linux (off by default)
     linuxForceX11:     false, // run through X11 (XWayland) instead of native Wayland (Haven #5721)
+    linuxSoftwareDraw: false, // compose the window without the GPU, to try against Wayland flicker (Haven #5721)
     videoEncoderPreference: 'hardware', // preferred WebRTC screen-share encoder
     screenShareAudioMode: 'window', // share picker audio: 'window' | 'system' | 'none' (#5760)
     serverMutes: {},          // server origin → 'all' | 'mentions' (server mute, set from any server's icon)
@@ -286,6 +287,13 @@ if (store.get('disableGpuVsync')) {
 }
 if (store.get('unlimitFrameRate')) {
   app.commandLine.appendSwitch('disable-frame-rate-limit');
+}
+// Software drawing on Linux (Haven #5721): the window is put together on the
+// processor, so no GPU buffer is handed to the Wayland compositor. Not yet
+// confirmed to stop the Nvidia flicker: a try-it setting, off by default,
+// and it costs processor time, so X11 mode stays the known fix.
+if (process.platform === 'linux' && store.get('linuxSoftwareDraw') === true) {
+  app.commandLine.appendSwitch('disable-gpu-compositing');
 }
 
 // NOTE: there is exactly ONE --disable-features switch below. Chromium keeps
@@ -4365,7 +4373,8 @@ function registerIPC() {
     'userPrefs', 'windowBounds', 'audioInputDevice', 'audioOutputDevice',
     'lastServer', 'pushToTalk', 'pushToTalkKey', 'noiseGate', 'noiseThreshold',
     'desktopShortcuts', 'startOnLogin', 'startHidden', 'minimizeToTray', 'forceSDR',
-    'disableGpuVsync', 'unlimitFrameRate', 'linuxVaapiBypass', 'linuxForceX11', 'videoEncoderPreference'
+    'disableGpuVsync', 'unlimitFrameRate', 'linuxVaapiBypass', 'linuxForceX11', 'linuxSoftwareDraw',
+    'videoEncoderPreference'
   ]);
   // Only Haven Desktop's own screens (welcome, splash, the error page) use
   // the generic store; they load from local files. A server page must never
@@ -4512,6 +4521,7 @@ function registerIPC() {
     unlimitFrameRate: !!store.get('unlimitFrameRate'),
     linuxVaapiBypass: !!store.get('linuxVaapiBypass'),
     linuxForceX11:    !!store.get('linuxForceX11'),
+    linuxSoftwareDraw: !!store.get('linuxSoftwareDraw'),
     language:         getI18nState(),
     videoEncoderPreference: normalizeVideoEncoderPreference(store.get('videoEncoderPreference')),
   }), {});
@@ -4606,6 +4616,13 @@ function registerIPC() {
     // A choice made now starts fresh: an old failed-start marker must not
     // turn X11 mode straight back off at the next launch.
     clearX11Pending();
+    return { requiresRestart: true };
+  });
+
+  // Software drawing on Linux (Haven #5721): a Chromium switch applied at
+  // boot, so it takes a restart.
+  handleFromActiveServer('desktop:set-linux-software-draw', (_e, enabled) => {
+    store.set('linuxSoftwareDraw', !!enabled);
     return { requiresRestart: true };
   });
 

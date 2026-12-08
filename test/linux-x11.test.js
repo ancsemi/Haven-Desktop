@@ -71,3 +71,14 @@ test('a working X11 setup is not turned off by a second launch, a quick quit or 
   assert.doesNotMatch(start.slice(0, start.indexOf('} catch')), /clearX11Pending|linuxX11Pending'\)/);
   assert.equal((main.match(/clearX11Pending\b/g) || []).length, 5, 'definition, timer, second launch, quit, setting');
 });
+
+test('software drawing is off by default, Linux only, and set only from the server on screen (Haven #5721)', () => {
+  const main = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(main, /linuxSoftwareDraw: false,/);
+  assert.match(main, /if \(process\.platform === 'linux' && store\.get\('linuxSoftwareDraw'\) === true\) \{\n  app\.commandLine\.appendSwitch\('disable-gpu-compositing'\);/);
+  assert.equal((main.match(/disable-gpu-compositing/g) || []).length, 1);
+  assert.match(main, /handleFromActiveServer\('desktop:set-linux-software-draw', \(_e, enabled\) => \{\n\s+store\.set\('linuxSoftwareDraw', !!enabled\);\n\s+return \{ requiresRestart: true \};/);
+  assert.match(main, /linuxSoftwareDraw: !!store\.get\('linuxSoftwareDraw'\),/);
+  const preload = fs.readFileSync(path.join(__dirname, '../src/main/app-preload.js'), 'utf8');
+  assert.match(preload, /setLinuxSoftwareDraw:\s*\(v\)\s*=> ipcRenderer\.invoke\('desktop:set-linux-software-draw', v\)/);
+});

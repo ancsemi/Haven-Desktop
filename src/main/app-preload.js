@@ -847,6 +847,7 @@ contextBridge.exposeInMainWorld('havenDesktop', {
     setUnlimitFrameRate: (v)  => ipcRenderer.invoke('desktop:set-unlimit-frame-rate', v),
     setLinuxVaapiBypass:(v)  => ipcRenderer.invoke('desktop:set-linux-vaapi-bypass', v),
     setLinuxForceX11:   (v)  => ipcRenderer.invoke('desktop:set-linux-force-x11', v),
+    setLinuxSoftwareDraw: (v) => ipcRenderer.invoke('desktop:set-linux-software-draw', v),
     setLanguage:         (v)  => ipcRenderer.invoke('i18n:set-language', v),
   },
 

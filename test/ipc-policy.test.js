@@ -60,7 +60,7 @@ test('settings, clipboard, saving and shortcuts answer only the server on screen
   for (const channel of ['desktop:set-start-on-login', 'desktop:set-start-hidden', 'desktop:set-minimize-to-tray',
     'desktop:set-force-sdr', 'desktop:set-hide-menu-bar', 'desktop:set-disable-gpu-vsync',
     'desktop:set-flash-taskbar', 'desktop:set-unlimit-frame-rate', 'desktop:set-linux-vaapi-bypass',
-    'desktop:set-linux-force-x11', 'shortcuts:register', 'clipboard:write-text', 'clipboard:write-image',
+    'desktop:set-linux-force-x11', 'desktop:set-linux-software-draw', 'shortcuts:register', 'clipboard:write-text', 'clipboard:write-image',
     'dialog:save-image', 'devices:get-inputs', 'devices:get-outputs']) {
     assert.match(MAIN, new RegExp(`handleFromActiveServer\\('${channel}'`), channel);
     assert.doesNotMatch(MAIN, new RegExp(`ipcMain\\.handle\\('${channel}'`), channel);
