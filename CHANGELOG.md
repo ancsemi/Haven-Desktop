@@ -1,5 +1,10 @@
 # Haven Desktop Changelog
 
+## v1.10.1
+
+### Security
+- Servers that stay open in the background for their unread counts are held to stricter limits on what they can ask the app to do. Updating is recommended for everyone.
+
 ## v1.10.0
 
 ### Added
