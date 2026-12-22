@@ -270,7 +270,7 @@ test('main sends every page change of the list through the question', () => {
   assert.match(change, /request = \{ \.\.\.request, user \};/);
   assert.match(change, /_serverListGate\.request\(\{ [^}]*key: plan\.key, text, fresh \}\)/);
   assert.match(main, /ipcMain\.on\('nav:open-app', \(e, serverUrl\) => \{\n\s+if \(serverListSender\(e\)\?\.local\) createAppWindow/);
-  assert.match(main, /ipcMain\.handle\('server-list:set-order', \(e, urls\) => \{\n\s+if \(!serverListSender\(e\)\) return false;/);
+  assert.match(main, /ipcMain\.handle\('server-list:set-order', \(e, urls\) => \{\n\s+if \(!mayMoveApp\(e\)\) return false;/);
   // No list function is called from main on a page's word alone.
   assert.doesNotMatch(main, /\b(addServer|removeServer|updateServerName)\(/);
 });

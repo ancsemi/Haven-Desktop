@@ -84,7 +84,7 @@ test('every app preload channel checks its sender frame in main', () => {
   const channels = new Set([...preload.matchAll(/ipcRenderer\.(?:invoke|send|sendSync)\('([a-z0-9:-]+)'/g)].map(m => m[1]));
   for (const c of ['window:enter-fullscreen', 'window:leave-fullscreen', 'dialog:alert', 'dialog:confirm', 'dialog:prompt']) channels.add(c);
   const BOOTSTRAP = new Set(['i18n:get-state-sync', 'i18n:is-active-server-sync']);
-  const GUARDS = /fromActiveServer|fromAnyServer|fromAppScreen|fromWelcomeScreen|getTrustedServerUrlForFrame|serverListSender|serverListReader|serverCheckAllowed|requestServerListChange|isLanguageSenderAllowed|windowControlAllowed|pageDialog|event\.senderFrame !== requestFrame/;
+  const GUARDS = /fromActiveServer|fromAnyServer|fromAppScreen|fromWelcomeScreen|getTrustedServerUrlForFrame|mayMoveApp|serverListSender|serverListReader|serverCheckAllowed|requestServerListChange|isLanguageSenderAllowed|windowControlAllowed|pageDialog|event\.senderFrame !== requestFrame/;
   for (const channel of channels) {
     if (BOOTSTRAP.has(channel)) continue;
     const escaped = channel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

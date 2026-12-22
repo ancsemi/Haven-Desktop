@@ -2008,6 +2008,14 @@ function serverListSender(e) {
   return url ? { local: false, url, id: e.sender.id } : null;
 }
 
+/** Whether a call that moves the app may be followed: from one of the app's
+ *  own screens, or the server page the user is looking at. Other servers stay
+ *  open in the background, and one of those never brings itself, or another,
+ *  to the front. */
+function mayMoveApp(e) {
+  return !!serverListSender(e)?.local || fromActiveServer(e);
+}
+
 /** Make a change to the server list for a page, asking the user when the
  *  rules say so. Resolves to { applied, result, saved }: result is what the
  *  list function returned, or why nothing changed ('declined', 'busy',
@@ -2526,6 +2534,8 @@ function ensureServerView(serverUrl, { background = false } = {}) {
     // Same-origin popups (e.g. game pop-out) open in a real child window;
     // cross-origin links go to the system browser.
     view.webContents.setWindowOpenHandler(({ url: openUrl }) => {
+      // Nobody clicked anything on a page that is not on screen.
+      if (activeServerUrl !== url) return { action: 'deny' };
       try {
         const parsedOpen = new URL(openUrl);
         const parsedServer = new URL(url);
@@ -4713,6 +4723,7 @@ function registerIPC() {
   // listed asks the user first. A click is always the user's own; fresh
   // says whether it came just now (see app-preload.js).
   ipcMain.on('nav:switch-server', async (e, serverUrl, action) => {
+    if (!mayMoveApp(e)) { refused('nav:switch-server'); return; }
     if (!mainWindow || typeof serverUrl !== 'string' || !/^https?:\/\//i.test(serverUrl)) return;
     const { applied } = await requestServerListChange(e, { kind: 'open', url: serverUrl }, action);
     if (applied && mainWindow) switchToServer(normalizeServerUrl(serverUrl));
@@ -4740,6 +4751,7 @@ function registerIPC() {
   // The picker lives in a server's own page, so a server that is not listed
   // is asked about like any other page request.
   ipcMain.on('nav:change-primary-server', async (e, serverUrl, action) => {
+    if (!mayMoveApp(e)) { refused('nav:change-primary-server'); return; }
     if (!mainWindow || typeof serverUrl !== 'string' || !/^https?:\/\//i.test(serverUrl)) return;
     const { applied } = await requestServerListChange(e, { kind: 'open', url: serverUrl }, action);
     if (!applied || !mainWindow) return;
@@ -4837,7 +4849,7 @@ function registerIPC() {
   });
   // A new order needs no question: it only moves servers already listed.
   ipcMain.handle('server-list:set-order', (e, urls) => {
-    if (!serverListSender(e)) return false;
+    if (!mayMoveApp(e)) return false;
     const list = readServerList(store);
     const before = JSON.stringify(list);
     setOrder(list, urls);
@@ -4859,9 +4871,11 @@ function registerIPC() {
     return all && typeof all === 'object' ? { ...all } : {};
   });
   ipcMain.handle('server-mute:set', (e, url, mode) => {
-    if (!serverListSender(e)) return false;
+    const sender = serverListSender(e);
     const key = muteKey(url);
-    if (!key) return false;
+    if (!sender || !key) return false;
+    // A server in the background speaks for its own mute only.
+    if (!mayMoveApp(e) && muteKey(sender.url) !== key) return false;
     const all = { ...(store.get('serverMutes') || {}) };
     const next = MUTE_MODES.includes(mode) ? mode : null;
     if ((all[key] || null) === next) return true;
