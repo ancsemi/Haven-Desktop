@@ -325,6 +325,23 @@ h2 {
 }
 .recent-remove:hover { color: var(--danger); border-color: var(--danger); }
 
+/* Everything on this page fits the window, an error and recent servers included. */
+#page-join { padding-top: 12px; padding-bottom: 12px; }
+#page-join .back-btn { margin-bottom: 10px; }
+#page-join .error-text { margin-bottom: 0; }
+
+/* The community server, for people without an address to type. */
+.community { display: flex; flex-direction: column; gap: 10px; }
+.community-btn { flex: none; flex-direction: row; align-items: center; gap: 12px; border-color: var(--accent); }
+.community-btn:disabled { opacity: .45; cursor: not-allowed; }
+.community-icon { font-size: 26px; line-height: 1; color: var(--accent); }
+.community-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.community-desc { font-size: 12px; color: var(--text-dim); line-height: 1.4; }
+.community-go { padding: 6px 16px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; }
+.community-or { text-align: center; font-size: 12px; color: var(--text-dim); }
+.community:not([hidden]) ~ .recent-servers .recent-list { max-height: 72px; }
+.community[hidden] { display: none; }
+
 /* ─── Buttons ──────────────────────────────────────────── */
 
 .btn {

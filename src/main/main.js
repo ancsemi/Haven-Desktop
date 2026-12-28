@@ -1676,7 +1676,8 @@ function createWelcomeWindow() {
   welcomeWindow.on('closed', () => { welcomeWindow = null; welcomeWanted = false; });
 }
 
-function createAppWindow(serverUrl) {
+// `invite`: an invite code to use there, for the server the Join page offers.
+function createAppWindow(serverUrl, invite = '') {
   if (!mainWindow) {
     voiceOverlay?.setAppOpen(true);
     const bounds = usableBounds(store.get('windowBounds'), screen.getAllDisplays());
@@ -1798,7 +1799,7 @@ function createAppWindow(serverUrl) {
     try { primaryServerUrl = new URL(serverUrl).origin; } catch { primaryServerUrl = serverUrl; }
   }
 
-  switchToServer(serverUrl);
+  switchToServer(serverUrl, invite);
 
   // Pre-load background BrowserViews for the user's other known servers so
   // their unread counts can light up the sidebar dots in real time. Toggle
@@ -1909,12 +1910,12 @@ function syncAllServerViewBounds() {
   }
 }
 
-function switchToServer(serverUrl) {
+function switchToServer(serverUrl, invite = '') {
   const url = normalizeServerUrl(serverUrl);
   if (!mainWindow) return;
 
   // Reuse a pre-created background view if one exists, otherwise create
-  ensureServerView(url);
+  ensureServerView(url, { invite });
   const view = serverViews.get(url);
   if (!view) return;
 
@@ -2071,7 +2072,7 @@ function closeBackgroundServerView(serverUrl) {
 // view. Lets background servers run their renderer (and thus their socket
 // connections) so per-server unread badges can light up on the sidebar of
 // the active view. Idempotent: second call for the same URL is a no-op.
-function ensureServerView(serverUrl, { background = false } = {}) {
+function ensureServerView(serverUrl, { background = false, invite = '' } = {}) {
   const url = normalizeServerUrl(serverUrl);
   if (!mainWindow) return null;
   let view = serverViews.get(url);
@@ -2155,7 +2156,7 @@ function ensureServerView(serverUrl, { background = false } = {}) {
     // also gets reflected in the window title once the view is the active one.
     view.webContents.on('page-title-updated', _syncTitleIfActive);
 
-    view.webContents.loadURL(buildServerAppUrl(url));
+    view.webContents.loadURL(buildServerAppUrl(url) + (invite ? `?invite=${invite}` : ''));
 
     // ── Forward renderer performance logs to main process console ──
     // The renderer's automatic perf diagnostics use console.warn/log with
@@ -4711,8 +4712,8 @@ function registerIPC() {
 
   // ── Navigation ────────────────────────────────────────
   // Only the app's own screens open a server this way.
-  ipcMain.on('nav:open-app', (e, serverUrl) => {
-    if (serverListSender(e)?.local) createAppWindow(serverUrl);
+  ipcMain.on('nav:open-app', (e, serverUrl, invite) => {
+    if (serverListSender(e)?.local) createAppWindow(serverUrl, /^[A-Za-z0-9_-]{1,64}$/.test(invite || '') ? invite : '');
   });
   // Going back to the welcome screen also stops a server this app runs.
   ipcMain.on('nav:back-to-welcome', (e) => {

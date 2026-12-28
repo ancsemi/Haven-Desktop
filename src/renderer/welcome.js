@@ -184,6 +184,16 @@
   const connectBtn = $('#btn-connect');
   const joinError  = $('#join-error');
 
+  // The community server, one click away for people who have no address yet.
+  // Nothing is sent to it until they click. The code is its public invite,
+  // the one on haven-app.com.
+  const COMMUNITY = { url: 'https://community.haven-app.com', invite: 'da0b9be7' };
+  const communityBtn = $('#btn-community');
+  communityBtn.onclick = () => {
+    urlInput.value = COMMUNITY.url;
+    connect(COMMUNITY.invite);
+  };
+
   $('#join-back').onclick = () => showPage('#page-choose');
 
   // Servers this app has connected to before, so a known address is one
@@ -195,6 +205,8 @@
     let history = [];
     try { history = await window.haven.servers.history(); } catch { history = []; }
     history = (history || []).filter(h => h && h.url);
+    // Once joined, it is in the list below like any other server.
+    $('#join-community').hidden = history.some(h => h.url === COMMUNITY.url);
     if (!history.length) { box.style.display = 'none'; return; }
     history.sort((a, b) => (b.lastConnected || 0) - (a.lastConnected || 0));
     list.replaceChildren();
@@ -250,7 +262,9 @@
     if (e.key === 'Enter' && !connectBtn.disabled) connectBtn.click();
   });
 
-  connectBtn.onclick = async () => {
+  connectBtn.onclick = () => connect();
+
+  async function connect(invite) {
     let url = urlInput.value.trim();
     joinError.style.display = 'none';
 
@@ -276,6 +290,7 @@
     urlInput.value = serverUrl;
 
     connectBtn.disabled    = true;
+    communityBtn.disabled  = true;
     setTranslatedText(connectBtn, 'welcome.connecting');
 
     try {
@@ -302,15 +317,16 @@
         skipWelcome: remember,
       });
 
-      window.haven.nav.openApp(serverUrl);
+      window.haven.nav.openApp(serverUrl, invite);
 
     } catch (err) {
       setTranslatedText(joinError, 'welcome.error.connectionFailed');
       joinError.style.display = 'block';
     } finally {
       connectBtn.disabled    = false;
+      communityBtn.disabled  = false;
       setTranslatedText(connectBtn, 'welcome.connect');
     }
-  };
+  }
 
 })();

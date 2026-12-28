@@ -92,7 +92,7 @@ contextBridge.exposeInMainWorld('haven', {
 
   // ── Navigation ─────────────────────────────────────────
   nav: {
-    openApp: (serverUrl) => ipcRenderer.send('nav:open-app', serverUrl),
+    openApp: (serverUrl, invite) => ipcRenderer.send('nav:open-app', serverUrl, invite),
   },
 
   // ── Auto-Update ────────────────────────────────────────

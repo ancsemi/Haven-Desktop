@@ -71,6 +71,8 @@ Choose this if someone else is hosting.
 2. Enter the server address (e.g. `https://haven.example.com` or `https://192.168.1.50:3000`)
 3. Click **Connect**
 
+No server to join yet? Click **Haven Community** at the top of the same page to try Haven on the community server.
+
 > Haven auto-prefixes `https://` if you forget it. If the server uses a self-signed certificate (the default), Haven accepts it automatically for localhost connections.
 
 ### Remember My Choice

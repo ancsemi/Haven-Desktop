@@ -35,7 +35,7 @@
       <button class="card" id="card-join">
         <span class="card-icon">🔗</span>
         <span class="card-title" data-i18n="welcome.join.title">Join a Server</span>
-        <span class="card-desc" data-i18n="welcome.join.description">Connect to an existing Haven server.</span>
+        <span class="card-desc" data-i18n="welcome.join.description">Connect to a Haven server, or try the community one.</span>
       </button>
     </div>
 
@@ -97,6 +97,17 @@
     <h2 data-i18n="welcome.joinServer">Join a Server</h2>
 
     <div class="join-form">
+      <div class="community" id="join-community">
+        <button type="button" class="recent-info community-btn" id="btn-community">
+          <span class="community-icon">⬡</span>
+          <span class="community-text">
+            <span class="recent-name">Haven Community</span>
+            <span class="community-desc" data-i18n="welcome.community.description">New here? Look around, ask questions and meet other Haven users.</span>
+          </span>
+          <span class="community-go" data-i18n="welcome.community.join">Join</span>
+        </button>
+        <p class="community-or" data-i18n="welcome.community.or">or enter an address</p>
+      </div>
       <label for="server-url" data-i18n="welcome.serverAddress">Server Address</label>
       <div class="input-row">
         <input type="text" id="server-url" placeholder="https://haven.example.com" spellcheck="false" autocomplete="off">
