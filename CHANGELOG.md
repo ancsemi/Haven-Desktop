@@ -4,6 +4,7 @@
 
 ### Added
 - **Join the community server from setup.** The Join a Server page has a Haven Community button at the top, so anyone who wants to try Haven or say hello can get in without knowing an address.
+- **Hide the Edit / View / Window bar from the bar itself.** Click "Hide this bar" at its right end. Alt shows it for a moment, and "Always show this bar" or the tray menu brings it back. The switch in Settings > Desktop App still works too.
 
 ## v1.10.1
 

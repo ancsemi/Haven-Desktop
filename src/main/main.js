@@ -105,7 +105,8 @@ const store = new Store({
     minimizeToTray: false,    // close button hides to tray instead of quitting
     flashTaskbar:   true,     // flash the taskbar button for a notification while in the background
     forceSDR:       false,    // force sRGB color profile (fixes HDR over-saturation)
-    hideMenuBar:    false,    // hide the File/Edit/View/Window/Help menu bar
+    hideMenuBar:    false,    // hide the Edit/View/Window/Help menu bar
+    menuBarHintSeen: false,   // told once how to bring the bar back
     disableGpuVsync:   false, // disable GPU vsync (workaround for G-Sync/VRR 5 FPS bug, #35)
     unlimitFrameRate:  false, // disable Chromium's frame-rate cap (pairs with disableGpuVsync)
     linuxVaapiBypass:  false, // skip Chromium's VA-API driver blocklist on Linux (off by default)
@@ -3127,8 +3128,37 @@ function checkForUpdatesFromMenu() {
   autoUpdater.checkForUpdates().catch(() => { /* reported by the error handler */ });
 }
 
+// The Edit / View / Window bar on top of the window. Hidden, Alt still shows
+// it for a moment. The same setting as Settings > Desktop App, also at the end
+// of the bar itself and on the tray menu.
+function setMenuBarHidden(hidden) {
+  store.set('hideMenuBar', !!hidden);
+  Menu.setApplicationMenu(buildAppMenu());
+  rebuildTrayMenu();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.setAutoHideMenuBar(!!hidden);
+  mainWindow.setMenuBarVisibility(!hidden);
+  // Hiding or showing the bar changes the content area without a resize
+  // event, so the server view kept its old height and left a strip of
+  // bare window along the bottom. Re-fit it now and once the frame has
+  // settled. (Haven #5626)
+  const refit = () => { try { syncAllServerViewBounds(); } catch (err) { console.warn('[Haven Desktop] could not re-fit the page:', err?.message || err); } };
+  refit();
+  setTimeout(refit, 100);
+}
+
+// From the bar itself: the first time, say how to get it back.
+function hideMenuBarFromMenu() {
+  setMenuBarHidden(true);
+  if (store.get('menuBarHintSeen')) return;
+  store.set('menuBarHintSeen', true);
+  const opts = { type: 'info', title: 'Haven Desktop', message: t('menu.barHidden'), detail: t('menu.barHiddenHint'), buttons: [t('update.ok')] };
+  dialog.showMessageBox(mainWindow, opts).catch(err => console.warn('[Haven Desktop] could not show the menu bar hint:', err?.message || err));
+}
+
 function buildAppMenu() {
   const isMac = process.platform === 'darwin';
+  const barHidden = !!store.get('hideMenuBar');
   return Menu.buildFromTemplate([
     ...(isMac ? [{ role: 'appMenu' }] : []),
     {
@@ -3197,6 +3227,10 @@ function buildAppMenu() {
         { label: t('menu.version', { version: app.getVersion() }), enabled: false },
       ],
     },
+    // macOS keeps its menu at the top of the screen, not in the window.
+    ...(isMac ? [] : [barHidden
+      ? { label: t('menu.keepBar'), click: () => setMenuBarHidden(false) }
+      : { label: t('menu.hideBar'), click: () => hideMenuBarFromMenu() }]),
   ]);
 }
 
@@ -3306,6 +3340,9 @@ function rebuildTrayMenu() {
     { label: t('tray.show'), click: () => { (mainWindow || welcomeWindow)?.show(); (mainWindow || welcomeWindow)?.focus(); } },
     // The same setting as Settings > Desktop App, here where people look for it.
     { label: t('tray.keepInTray'), type: 'checkbox', checked: !!store.get('minimizeToTray'), click: (item) => store.set('minimizeToTray', !!item.checked) },
+    ...(process.platform === 'darwin' ? [] : [
+      { label: t('tray.showMenuBar'), type: 'checkbox', checked: !store.get('hideMenuBar'), click: (item) => setMenuBarHidden(!item.checked) },
+    ]),
     ...(mainWindow ? [{
       label: (activeServerUrl && primaryServerUrl && activeServerUrl !== primaryServerUrl)
         ? t('tray.backToServer')
@@ -4573,18 +4610,7 @@ function registerIPC() {
   });
 
   handleFromActiveServer('desktop:set-hide-menu-bar', (_e, enabled) => {
-    store.set('hideMenuBar', !!enabled);
-    if (mainWindow) {
-      mainWindow.setAutoHideMenuBar(!!enabled);
-      mainWindow.setMenuBarVisibility(!enabled);
-      // Hiding or showing the bar changes the content area without a resize
-      // event, so the server view kept its old height and left a strip of
-      // bare window along the bottom. Re-fit it now and once the frame has
-      // settled. (Haven #5626)
-      const refit = () => { try { syncAllServerViewBounds(); } catch {} };
-      refit();
-      setTimeout(refit, 100);
-    }
+    setMenuBarHidden(enabled);
     return true;
   });
 

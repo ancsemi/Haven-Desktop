@@ -164,6 +164,10 @@ module.exports = {
   'menu.help': 'Help',
   'menu.checkForUpdates': 'Check for Updates',
   'menu.version': 'Haven Desktop v{version}',
+  'menu.hideBar': '✕ Hide this bar',
+  'menu.keepBar': 'Always show this bar',
+  'menu.barHidden': 'The menu bar is hidden.',
+  'menu.barHiddenHint': 'Press Alt to see it for a moment. To bring it back for good, press Alt and click "Always show this bar", or right-click the Haven icon in the system tray and tick "Show menu bar".',
 
   'connection.goBackServer': 'Go Back to My Server',
   'connection.goBackWelcome': 'Go Back to Welcome',
@@ -177,6 +181,7 @@ module.exports = {
   'badge.newMessages': 'New messages',
   'tray.show': 'Show Haven',
   'tray.keepInTray': 'Keep running in the tray when closed',
+  'tray.showMenuBar': 'Show menu bar',
   'tray.moveToMainScreen': 'Move window to main screen',
   'tray.backToServer': 'Back to My Server',
   'tray.changeServer': 'Change Server',
