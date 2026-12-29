@@ -679,6 +679,15 @@ ipcRenderer.on('server-badge-update', (_event, badgeMap) => {
   window.dispatchEvent(new CustomEvent('haven-server-badges', { detail: badgeMap }));
 });
 
+// Whether this page is the one on screen in the window in front; null until
+// the app has said so.
+let inFront = null;
+ipcRenderer.on('window:in-front', (_event, value) => {
+  if (inFront === !!value) return;
+  inFront = !!value;
+  window.dispatchEvent(new CustomEvent('haven-in-front'));
+});
+
 // The shared server list changed (a removal, rename, new order or server
 // on any server page), so this page's sidebar can follow.
 ipcRenderer.on('server-list:changed', () => {
@@ -701,6 +710,7 @@ contextBridge.exposeInMainWorld('havenDesktop', {
   // the active server view), so document.hasFocus() can stand in for the
   // page being seen: pages here never become hidden. (#58)
   pageFocusFollowsWindow: true,
+  inFront: () => inFront,
 
   i18n: {
     getState: () => ({ ...i18nState }),

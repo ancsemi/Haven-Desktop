@@ -1761,11 +1761,10 @@ function createAppWindow(serverUrl, invite = '') {
       // window's own frame: keys land in the page, and the page can tell it
       // is being looked at, which decides whether the open chat notifies.
       // (Haven-Desktop #58)
-      try {
-        const view = activeServerUrl && serverViews.get(activeServerUrl);
-        if (view && !view.webContents.isDestroyed()) view.webContents.focus();
-      } catch {}
+      focusActivePage();
+      sendInFront();
     });
+    mainWindow.on('blur', sendInFront);
 
     // ── Minimize-to-tray: intercept close if enabled ──
     mainWindow.on('close', (e) => {
@@ -1911,6 +1910,23 @@ function syncAllServerViewBounds() {
   }
 }
 
+/** Puts the keyboard in the server page on screen. Without this it stays with
+ *  the frame behind the page after launch, and with nothing at all after
+ *  switching servers, until the page is clicked. */
+function focusActivePage() {
+  if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused()) return;
+  const contents = serverViews.get(activeServerUrl)?.webContents;
+  if (contents && !contents.isDestroyed()) contents.focus();
+}
+
+/** Tells every server page whether it is the one on screen in the window in
+ *  front. New messages in the open chat count as read there, whatever holds
+ *  the keyboard (the menu bar can). */
+function sendInFront() {
+  const focused = !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused();
+  for (const [url, view] of serverViews) safeSend(view.webContents, 'window:in-front', focused && url === activeServerUrl);
+}
+
 function switchToServer(serverUrl, invite = '') {
   const url = normalizeServerUrl(serverUrl);
   if (!mainWindow) return;
@@ -1959,6 +1975,9 @@ function switchToServer(serverUrl, invite = '') {
     const t = (view.webContents.getTitle() || '').trim();
     mainWindow.setTitle(t && !/^Loading Haven/i.test(t) ? t : 'Haven');
   } catch {}
+
+  focusActivePage();
+  sendInFront();
 
   // Save to server history. Opening a server also lifts an earlier removal.
   const _list = readServerList(store);
@@ -2125,6 +2144,7 @@ function ensureServerView(serverUrl, { background = false, invite = '' } = {}) {
         view.setAutoResize({ width: true, height: true, horizontal: false, vertical: false });
         mainWindow.setTopBrowserView(view);
         safeSend(view.webContents, 'i18n:became-active', getI18nState());
+        focusActivePage();
       } catch {}
     };
     // Safety net: even if the active server is unreachable, drop the splash
@@ -2152,6 +2172,8 @@ function ensureServerView(serverUrl, { background = false, invite = '' } = {}) {
     // outside image or script took, so a server that opened in a second in a
     // browser sat on "connecting" in the app.
     view.webContents.once('dom-ready',       () => { view._havenPageReady = true; clearTimeout(_expandTimer); _expandIfActive(); _syncTitleIfActive(); });
+    // Every load, since a reloaded page starts without knowing.
+    view.webContents.on('dom-ready', sendInFront);
     view.webContents.once('did-fail-load',   () => { clearTimeout(_expandTimer); _expandIfActive(); _syncTitleIfActive(); });
     // Each subsequent in-page navigation (e.g. login → app, channel switch)
     // also gets reflected in the window title once the view is the active one.
