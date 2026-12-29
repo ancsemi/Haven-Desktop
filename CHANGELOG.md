@@ -10,6 +10,9 @@
 - **Messages in the chat you have open no longer show as unread.** After starting Haven, after switching servers, or after pressing Alt, the window was in front but the page did not know it, so new messages counted as unread until you clicked in the chat. The app now tells the page directly (the server needs Haven 4.34.0 or newer for the Alt case).
 - After starting Haven or switching servers you can type right away, without clicking the page first.
 
+### Security
+- Updated Electron, which Haven Desktop is built on, to 43.10.1.
+
 ## v1.10.1
 
 ### Security
