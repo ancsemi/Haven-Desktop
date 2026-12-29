@@ -41,7 +41,8 @@ const {
 } = require('./ipc-policy');
 const { x11LaunchPlan, isX11Copy } = require('./linux-x11');
 const { MEDIA_KEY_ACTIONS, mediaKeyAction, claimWanted, createMediaKeyClaims } = require('./media-keys');
-const { createVoiceOverlay } = require('./voice-overlay');
+const { createVoiceOverlay, createOverlayWindowHost } = require('./voice-overlay');
+const { createX11OverlayHost, helperCommand, overlayWantsX11Helper } = require('./voice-overlay-x11');
 const { onSomeDisplay, usableBounds, centeredIn } = require('./window-placement');
 const { sanitizeVoiceReport, createVoiceReports } = require('./voice-overlay-state');
 const appActivity = require('./app-activity');
@@ -685,6 +686,7 @@ app.whenReady().then(async () => {
     electron: { BrowserWindow, ipcMain, screen },
     store,
     t,
+    createHost: voiceOverlayUsesX11Helper ? createVoiceOverlayX11Host : undefined,
     onChange: () => {
       rebuildTrayMenu();
       for (const [, view] of serverViews) safeSend(view.webContents, 'voice-overlay:enabled', voiceOverlay.enabled);
@@ -3311,9 +3313,38 @@ function setTrayUnread(unread) {
 }
 
 // On Linux the overlay needs X11 to stay above other windows and open where
-// it was left: a native Wayland window may do neither.
+// it was left: a native Wayland window may do neither. So on native Wayland
+// it opens in a helper that runs through X11 (voice-overlay-x11.js), and the
+// menu only notes X11 mode if that helper could not run.
+const voiceOverlayUsesX11Helper = overlayWantsX11Helper({
+  platform: process.platform,
+  waylandSession: isWaylandSession(),
+  argv: process.argv,
+});
+let voiceOverlayHelperFailed = false;
+
+function createVoiceOverlayX11Host(callbacks) {
+  const { command, args } = helperCommand({
+    execPath: process.execPath,
+    isPackaged: app.isPackaged,
+    appPath: app.getAppPath(),
+  });
+  return createX11OverlayHost({
+    spawn: require('child_process').spawn,
+    command,
+    args,
+    env: process.env,
+    ...callbacks,
+    createFallback: () => createOverlayWindowHost({ BrowserWindow, ipcMain, screen }, callbacks),
+    onUnavailable: () => {
+      voiceOverlayHelperFailed = true;
+      rebuildTrayMenu();
+    },
+  });
+}
+
 function voiceOverlayNeedsX11() {
-  return isWaylandSession() && !process.argv.some(a => a === '--ozone-platform=x11');
+  return voiceOverlayUsesX11Helper && voiceOverlayHelperFailed;
 }
 
 // The way back for a window on a monitor nobody can see, such as a VR headset

@@ -267,10 +267,12 @@ function fakeOverlayWindows() {
       this.listeners = new Map();
       this.loadListeners = new Map();
       const self = this;
+      this.sent = [];
       this.webContents = {
         mainFrame: {},
-        isLoading: () => false,
-        send() {},
+        // Electron still says loading while did-finish-load runs.
+        isLoading: () => !self.loaded,
+        send(channel, payload) { self.sent.push([channel, payload]); },
         setWindowOpenHandler() {},
         on(event, fn) { self.loadListeners.set(event, fn); },
       };
@@ -287,7 +289,7 @@ function fakeOverlayWindows() {
     on(event, fn) { this.listeners.set(event, fn); }
     loadFile() {}
     destroy() {}
-    finishLoad() { this.loadListeners.get('did-finish-load')(); }
+    finishLoad() { this.loadListeners.get('did-finish-load')(); this.loaded = true; }
   }
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const overlay = createVoiceOverlay({
@@ -339,4 +341,18 @@ test('moving takes the mouse, and Done gives the game its clicks back', () => {
   move.click({ checked: false });
   windows[2].finishLoad();
   assert.deepEqual(windows[2].calls, [['ignore', true], ['showInactive']]);
+});
+
+test('a new overlay window gets the call at once, not only on the next change', () => {
+  const { overlay, windows } = fakeOverlayWindows();
+  overlay.update({ key: 'k', channelName: 'Raid', users: [{ id: '1', name: 'A' }], messages: [] });
+  overlay.setAppOpen(true);
+  windows[0].finishLoad();
+  assert.deepEqual(windows[0].sent.map(([channel]) => channel), ['voice-overlay:view', 'voice-overlay:state']);
+  assert.equal(windows[0].sent[1][1].channelName, 'Raid');
+
+  // After a move the swapped-in window shows the call too.
+  overlay.menu().find(item => item.label === 'voiceOverlay.move').click({ checked: true });
+  windows[1].finishLoad();
+  assert.equal(windows[1].sent.find(([channel]) => channel === 'voice-overlay:state')[1].channelName, 'Raid');
 });
