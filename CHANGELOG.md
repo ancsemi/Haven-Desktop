@@ -5,6 +5,7 @@
 ### Added
 - **Join the community server from setup.** The Join a Server page has a Haven Community button at the top, so anyone who wants to try Haven or say hello can get in without knowing an address.
 - **Hide the Edit / View / Window bar from the bar itself.** Click "Hide this bar" at its right end. Alt shows it for a moment, and "Always show this bar" or the tray menu brings it back. The switch in Settings > Desktop App still works too.
+- **Sign in with your browser.** On servers that offer it (Haven 4.35 and up), the button on the sign-in page opens your own browser, where your password manager works. You confirm there and type a 6 digit code into the app.
 
 ### Fixed
 - **Messages in the chat you have open no longer show as unread.** After starting Haven, after switching servers, or after pressing Alt, the window was in front but the page did not know it, so new messages counted as unread until you clicked in the chat. The app now tells the page directly (the server needs Haven 4.34.0 or newer for the Alt case).

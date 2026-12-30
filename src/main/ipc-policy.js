@@ -113,6 +113,16 @@ function serverNavigation(url, serverUrl) {
   return target.origin === server.origin ? 'stay' : 'browser';
 }
 
+// The page that confirms a sign-in in the member's own browser, where their
+// password manager works. It is the one page of a server that opens there and
+// not in a window of the app. Only its request may follow the address.
+function isBrowserSignInPage(url, serverUrl) {
+  if (serverNavigation(url, serverUrl) !== 'stay') return false;
+  const target = new URL(String(url));
+  return target.pathname === '/browser-sign-in' && !target.search && !target.username && !target.password
+    && /^#[0-9a-f]{32}(\.[A-Za-z0-9_-]{87})?$/.test(target.hash);
+}
+
 // The same server saved twice, once as http:// and once as https://. The http
 // one redirects to the https one, so a view of it can only end up off its own
 // origin (Haven-Desktop #71).
@@ -194,7 +204,7 @@ function popupNavigationAllowed(target, ownerUrl) {
 
 module.exports = {
   popupNavigationAllowed,
-  isTypingKeyAccelerator, isHoldShortcut, shortcutKeyRefused, dialogHost, notificationTitle, permissionAllowed, serverNavigation,
+  isTypingKeyAccelerator, isHoldShortcut, shortcutKeyRefused, dialogHost, notificationTitle, permissionAllowed, serverNavigation, isBrowserSignInPage,
   createSignInRoundTrip, SIGN_IN_WINDOW_MS, isHttpTwin,
 };
 

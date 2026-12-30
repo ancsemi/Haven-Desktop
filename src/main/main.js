@@ -38,6 +38,7 @@ const { isTrustedMainFrame, getHttpOrigin } = require('./ipc-security');
 const {
   isTypingKeyAccelerator, isHoldShortcut, shortcutKeyRefused, dialogHost, notificationTitle,
   permissionAllowed, createSignInRoundTrip, isHttpTwin, popupNavigationAllowed,
+  isBrowserSignInPage,
 } = require('./ipc-policy');
 const { x11LaunchPlan, isX11Copy } = require('./linux-x11');
 const { MEDIA_KEY_ACTIONS, mediaKeyAction, claimWanted, createMediaKeyClaims } = require('./media-keys');
@@ -2560,6 +2561,10 @@ function ensureServerView(serverUrl, { background = false, invite = '' } = {}) {
     view.webContents.setWindowOpenHandler(({ url: openUrl }) => {
       // Nobody clicked anything on a page that is not on screen.
       if (activeServerUrl !== url) return { action: 'deny' };
+      if (isBrowserSignInPage(openUrl, url)) {
+        openWebLink(openUrl);
+        return { action: 'deny' };
+      }
       try {
         const parsedOpen = new URL(openUrl);
         const parsedServer = new URL(url);

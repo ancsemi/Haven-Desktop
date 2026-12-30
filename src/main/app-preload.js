@@ -706,6 +706,9 @@ ipcRenderer.on('server:log', (_event, msg) => {
 contextBridge.exposeInMainWorld('havenDesktop', {
   platform:     process.platform,
   isDesktopApp: true,
+  // Sign in with your browser: window.open on that page reaches the system
+  // browser (isBrowserSignInPage in ipc-policy.js).
+  opensBrowserSignIn: true,
   // The page has focus exactly when the window does (main.js hands focus to
   // the active server view), so document.hasFocus() can stand in for the
   // page being seen: pages here never become hidden. (#58)
