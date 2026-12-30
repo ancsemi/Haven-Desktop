@@ -1,6 +1,6 @@
 # Haven Desktop Changelog
 
-## v1.11.0 - Unreleased
+## v1.11.0
 
 ### Added
 - **Join the community server from setup.** The Join a Server page has a Haven Community button at the top, so anyone who wants to try Haven or say hello can get in without knowing an address.
