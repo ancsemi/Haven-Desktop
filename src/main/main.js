@@ -3355,6 +3355,7 @@ function createVoiceOverlayX11Host(callbacks) {
     execPath: process.execPath,
     isPackaged: app.isPackaged,
     appPath: app.getAppPath(),
+    argv: process.argv,
   });
   return createX11OverlayHost({
     spawn: require('child_process').spawn,

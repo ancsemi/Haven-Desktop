@@ -1,5 +1,10 @@
 # Haven Desktop Changelog
 
+## Unreleased
+
+### Fixed
+- **The voice overlay stays on top on native Wayland** (Linux), where it used to slip behind other windows. X11 mode is no longer needed for it. It also no longer opens empty until the call changes (thanks Dawnforger, #76).
+
 ## v1.11.0
 
 ### Added

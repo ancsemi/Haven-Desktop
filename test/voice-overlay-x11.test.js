@@ -30,6 +30,10 @@ test('the helper is the app again, through X11, with the helper flag', () => {
     { command: '/tmp/.mount_x/haven-desktop', args: [HELPER_FLAG, X11_FLAG] });
   assert.deepEqual(helperCommand({ execPath: '/repo/electron', isPackaged: false, appPath: '/repo' }),
     { command: '/repo/electron', args: ['/repo', HELPER_FLAG, X11_FLAG] });
+  // An AppImage started without a sandbox: the helper would crash with one.
+  const { args } = helperCommand({ execPath: '/x', isPackaged: true, appPath: '/x', argv: ['/x', '--no-sandbox', '--other'] });
+  assert.deepEqual(args, [HELPER_FLAG, X11_FLAG, '--no-sandbox']);
+  assert.match(read('src/main/main.js'), /helperCommand\(\{[^}]*argv: process\.argv/);
 });
 
 test('the entry point runs only the overlay in the helper', () => {

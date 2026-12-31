@@ -63,11 +63,18 @@ function overlayWantsX11Helper({ platform, waylandSession, argv }) {
 
 // How to start the helper. The mounted copy of an AppImage (execPath) is
 // there for as long as the app runs, which is as long as the helper may.
-// Run from source, Electron also needs the app's folder.
-function helperCommand({ execPath, isPackaged, appPath }) {
+// Run from source, Electron also needs the app's folder. An AppImage is often
+// started with --no-sandbox, because the system offers it no sandbox to use;
+// without the same switch the helper would crash at once there.
+function helperCommand({ execPath, isPackaged, appPath, argv = [] }) {
   return {
     command: execPath,
-    args: [...(isPackaged ? [] : [appPath]), HELPER_FLAG, X11_FLAG],
+    args: [
+      ...(isPackaged ? [] : [appPath]),
+      HELPER_FLAG,
+      X11_FLAG,
+      ...(argv.includes('--no-sandbox') ? ['--no-sandbox'] : []),
+    ],
   };
 }
 
@@ -133,7 +140,7 @@ function createX11OverlayHost({
       return;
     }
     pipe.on('data', createLineReader(onMessage));
-    pipe.on('error', () => {});
+    pipe.on('error', () => {}); // the helper is going away: its exit is handled below
     proc.on('error', (err) => {
       if (child === proc) giveUp(err.message);
     });
