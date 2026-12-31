@@ -14,6 +14,13 @@
 // overlay late. The swap is needed because the overlay's usual window, a
 // notification window on Linux so it stays above full screen games, is one
 // the window manager will not let the user move.
+//
+// The file has two parts. createOverlayWindowHost owns the window: opening,
+// swapping, snapping, click-through, and the screen it is on.
+// createVoiceOverlay owns everything else: the settings, the tray menu and
+// what the overlay shows. They talk through a small set of calls, so the
+// window can also live in a helper process of its own (voice-overlay-x11.js),
+// which is how the overlay stays on top when the app runs on native Wayland.
 
 const path = require('path');
 const {
@@ -24,29 +31,27 @@ const {
 const SIZE = Object.freeze({ width: 340, height: 620 });
 const SAVE_MOVE_MS = 300;
 const CLICK_THROUGH_SETTLE_MS = 200;
+const CORNERS = Object.freeze(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
 
 /**
+ * The overlay window itself.
+ *
  * electron: { BrowserWindow, ipcMain, screen }
- * store: the app's electron-store (key `voiceOverlay`)
- * t: the app's translator
- * onChange(settings): called after the user changes a setting, so main can
- *   rebuild its menus and tell server pages whether to report.
+ * onPosition({ x, y }): the window was moved or snapped, to be saved
+ * onDone(): the user pressed Done while moving it
+ *
+ * Returns { show({ x, y, view, state }), hide(), setEditing(on), snapTo(corner),
+ * setView(view), setState(state) }. `view` is what createVoiceOverlay sends
+ * the page; the host adds whether the window is being moved and which edge
+ * its rows line up with, since only it knows where the window is.
  */
-function createVoiceOverlay({ electron, store, t, onChange }) {
-  const { BrowserWindow, ipcMain, screen } = electron;
-  let settings = normalizeOverlaySettings(store.get('voiceOverlay') || DEFAULT_OVERLAY_SETTINGS);
+function createOverlayWindowHost({ BrowserWindow, ipcMain, screen }, { onPosition, onDone } = {}) {
   let win = null;
   let editing = false;
   let saveMoveTimer = null;
+  let saved = { x: null, y: null };
+  let baseView = null;
   let lastState = null;
-  // The overlay belongs to the app window: while it is closed (the welcome
-  // screen, or quitting) there is no call to show, and an open overlay
-  // would keep the app running after its last real window closed.
-  let appOpen = false;
-
-  function save() {
-    store.set('voiceOverlay', settings);
-  }
 
   function contents() {
     return win && !win.isDestroyed() ? win.webContents : null;
@@ -63,31 +68,18 @@ function createVoiceOverlay({ electron, store, t, onChange }) {
       const bounds = win.getBounds();
       align = overlayAlignment(bounds, screen.getDisplayMatching(bounds).workArea);
     }
-    return {
-      onlySpeaking: settings.onlySpeaking,
-      showMessages: settings.showMessages,
-      scale: settings.scale,
-      opacity: settings.opacity,
-      messageSeconds: MESSAGE_SECONDS,
-      editing,
-      align,
-      labels: {
-        move: t('voiceOverlay.dragHint'),
-        done: t('voiceOverlay.done'),
-        idle: t('voiceOverlay.idle'),
-      },
-    };
+    return { ...(baseView || {}), editing, align };
   }
 
   function initialPosition() {
-    if (settings.x != null && settings.y != null) {
+    if (saved.x != null && saved.y != null) {
       // Keep it on a screen that is still there.
-      const point = { x: settings.x + 10, y: settings.y + 10 };
+      const point = { x: saved.x + 10, y: saved.y + 10 };
       const onScreen = screen.getAllDisplays().some(d => {
         const b = d.workArea;
         return point.x >= b.x && point.y >= b.y && point.x < b.x + b.width && point.y < b.y + b.height;
       });
-      if (onScreen) return { x: settings.x, y: settings.y };
+      if (onScreen) return { x: saved.x, y: saved.y };
     }
     return cornerPosition('top-left', screen.getPrimaryDisplay().workArea, SIZE);
   }
@@ -137,8 +129,13 @@ function createVoiceOverlay({ electron, store, t, onChange }) {
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     w.webContents.on('will-navigate', (e) => e.preventDefault());
     w.webContents.on('did-finish-load', () => {
-      send('voice-overlay:view', view());
-      send('voice-overlay:state', lastState);
+      // Straight to this window, not through send(): webContents.isLoading()
+      // is still true while did-finish-load runs, so send() would drop both,
+      // and a new overlay (opened, or swapped after a move) stayed empty
+      // until the call next changed.
+      if (w.isDestroyed()) return;
+      w.webContents.send('voice-overlay:view', view());
+      w.webContents.send('voice-overlay:state', lastState);
       setClickThrough();
       if (moving) w.show();
       else w.showInactive();
@@ -170,8 +167,8 @@ function createVoiceOverlay({ electron, store, t, onChange }) {
     clearTimeout(saveMoveTimer);
     if (!win || win.isDestroyed()) return;
     const [x, y] = win.getPosition();
-    settings = { ...settings, x, y };
-    save();
+    saved = { x, y };
+    onPosition?.({ x, y });
     send('voice-overlay:view', view()); // which edge rows line up with may have changed
   }
 
@@ -180,9 +177,114 @@ function createVoiceOverlay({ electron, store, t, onChange }) {
     saveMoveTimer = setTimeout(savePosition, SAVE_MOVE_MS);
   }
 
+  function setEditing(on) {
+    if (!win || win.isDestroyed() || editing === !!on) return;
+    savePosition();
+    const [x, y] = win.getPosition();
+    const old = win;
+    win = null;
+    editing = !!on;
+    old.destroy();
+    open({ x, y });
+  }
+
+  function snapTo(corner) {
+    if (!win || win.isDestroyed() || !CORNERS.includes(corner)) return;
+    const workArea = screen.getDisplayMatching(win.getBounds()).workArea;
+    const { x, y } = cornerPosition(corner, workArea, SIZE);
+    win.setPosition(x, y);
+    saved = { x, y };
+    onPosition?.({ x, y });
+    send('voice-overlay:view', view());
+  }
+
+  function fromOverlay(e) {
+    const wc = contents();
+    return !!wc && e.sender === wc && e.senderFrame === wc.mainFrame;
+  }
+
+  ipcMain.on('voice-overlay:done', (e) => {
+    if (fromOverlay(e)) onDone?.();
+  });
+
+  return {
+    show({ x = null, y = null, view: v = null, state = null } = {}) {
+      saved = { x, y };
+      baseView = v;
+      lastState = state;
+      open();
+    },
+    hide: close,
+    setEditing,
+    snapTo,
+    setView(v) {
+      baseView = v;
+      send('voice-overlay:view', view());
+    },
+    setState(state) {
+      lastState = state;
+      send('voice-overlay:state', state);
+    },
+  };
+}
+
+/**
+ * electron: { BrowserWindow, ipcMain, screen }
+ * store: the app's electron-store (key `voiceOverlay`)
+ * t: the app's translator
+ * onChange(settings): called after the user changes a setting, so main can
+ *   rebuild its menus and tell server pages whether to report.
+ * createHost(callbacks): optional, makes the window host (see
+ *   createOverlayWindowHost) from { onPosition, onDone }. Without it the
+ *   window opens in this process.
+ */
+function createVoiceOverlay({ electron, store, t, onChange, createHost }) {
+  let settings = normalizeOverlaySettings(store.get('voiceOverlay') || DEFAULT_OVERLAY_SETTINGS);
+  let shown = false;
+  let editing = false;
+  let lastState = null;
+  // The overlay belongs to the app window: while it is closed (the welcome
+  // screen, or quitting) there is no call to show, and an open overlay
+  // would keep the app running after its last real window closed.
+  let appOpen = false;
+
+  const callbacks = {
+    onPosition({ x, y }) {
+      settings = normalizeOverlaySettings({ ...settings, x, y });
+      save();
+    },
+    onDone() {
+      setEditing(false);
+    },
+  };
+  const host = createHost ? createHost(callbacks) : createOverlayWindowHost(electron, callbacks);
+
+  function save() {
+    store.set('voiceOverlay', settings);
+  }
+
+  function view() {
+    return {
+      onlySpeaking: settings.onlySpeaking,
+      showMessages: settings.showMessages,
+      scale: settings.scale,
+      opacity: settings.opacity,
+      messageSeconds: MESSAGE_SECONDS,
+      labels: {
+        move: t('voiceOverlay.dragHint'),
+        done: t('voiceOverlay.done'),
+        idle: t('voiceOverlay.idle'),
+      },
+    };
+  }
+
   function sync() {
-    if (settings.enabled && appOpen) open();
-    else close();
+    const want = settings.enabled && appOpen;
+    if (want === shown) return;
+    shown = want;
+    editing = false;
+    if (want) host.show({ x: settings.x, y: settings.y, view: view(), state: lastState });
+    else host.hide();
   }
 
   function setAppOpen(on) {
@@ -195,45 +297,25 @@ function createVoiceOverlay({ electron, store, t, onChange }) {
     settings = normalizeOverlaySettings({ ...settings, [key]: value });
     save();
     if (key === 'enabled') sync();
-    send('voice-overlay:view', view());
+    if (shown) host.setView(view());
     onChange?.(settings);
   }
 
   function setEditing(on) {
-    if (!win || win.isDestroyed() || editing === !!on) return;
-    savePosition();
-    const [x, y] = win.getPosition();
-    const old = win;
-    win = null;
+    if (!shown || editing === !!on) return;
     editing = !!on;
-    old.destroy();
-    open({ x, y });
+    host.setEditing(editing);
     onChange?.(settings);
   }
 
   function snapTo(corner) {
-    if (!win || win.isDestroyed()) return;
-    const workArea = screen.getDisplayMatching(win.getBounds()).workArea;
-    const { x, y } = cornerPosition(corner, workArea, SIZE);
-    win.setPosition(x, y);
-    settings = { ...settings, x, y };
-    save();
-    send('voice-overlay:view', view());
+    if (shown) host.snapTo(corner);
   }
-
-  function fromOverlay(e) {
-    const wc = contents();
-    return !!wc && e.sender === wc && e.senderFrame === wc.mainFrame;
-  }
-
-  ipcMain.on('voice-overlay:done', (e) => {
-    if (fromOverlay(e)) setEditing(false);
-  });
 
   /** What the server pages report, already sanitized and chosen (or null). */
   function update(state) {
     lastState = state;
-    send('voice-overlay:state', state);
+    if (shown) host.setState(state);
   }
 
   /** The tray's "Voice overlay" submenu. */
@@ -277,7 +359,14 @@ function createVoiceOverlay({ electron, store, t, onChange }) {
 
   /** Labels follow the app language. */
   function languageChanged() {
-    send('voice-overlay:view', view());
+    if (shown) host.setView(view());
+  }
+
+  function destroy() {
+    shown = false;
+    editing = false;
+    host.hide();
+    host.destroy?.();
   }
 
   return {
@@ -286,8 +375,8 @@ function createVoiceOverlay({ electron, store, t, onChange }) {
     update,
     menu,
     languageChanged,
-    destroy: close,
+    destroy,
   };
 }
 
-module.exports = { createVoiceOverlay };
+module.exports = { createVoiceOverlay, createOverlayWindowHost, CORNERS };

@@ -2,7 +2,7 @@
   "name": "haven-desktop",
   "version": "1.11.0",
   "description": "Haven Desktop: Private chat, reimagined for your desktop",
-  "main": "src/main/main.js",
+  "main": "src/main/index.js",
   "author": {
     "name": "Haven Contributors",
     "email": "ancsemi@haven-app.com"
